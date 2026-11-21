@@ -1,0 +1,4 @@
+﻿flet==1.1.2
+pytest==9.2.0
+bcrypt==5.0.0
+argon2-cffi==25.1.0
