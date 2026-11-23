@@ -157,53 +157,69 @@ def MainAppScreen(
         except Exception as err:
             show_alert(f"Erro na recarga: {err}", is_error=True)
 
-    # Componente de Cabeçalho
+    # Cabeçalho VECTRA com foto de perfil
     def build_header(title_override: Optional[str] = None) -> ft.Container:
         return ft.Container(
             content=ft.Row(
                 [
-                    ft.Text(
-                        title_override or "VECTRA",
-                        size=20,
-                        weight=ft.FontWeight.BOLD,
-                        color="#FFD600",
+                    ft.Image(
+                        src="Tipografia/image.png",
+                        width=150,
+                        height=50,
+                        fit=ft.BoxFit.CONTAIN,
                     ),
-                    ft.Row(
-                        [
-                            ft.Container(
-                                content=ft.Text(
-                                    f"{wallet_service.get_balance(user.id):,} GC",
-                                    size=12,
-                                    weight=ft.FontWeight.BOLD,
-                                    color="#FFD600",
-                                ),
-                                bgcolor="#161922",
-                                padding=pad_sym(horizontal=8, vertical=4),
-                                border_radius=12,
-                                border=ft.Border.all(1, "#262A36"),
-                            ),
-                            ft.IconButton(
-                                icon=ft.Icons.LOGOUT,
-                                icon_size=18,
-                                icon_color="#9CA3AF",
-                                tooltip="Sair",
-                                on_click=lambda e: on_logout() if on_logout else None,
-                            ),
-                        ],
-                        spacing=6,
+                    ft.Container(width=100),
+                    ft.Container(
+                        content=ft.Image(
+                            src="Mais populares/download.png",
+                            width=40,
+                            height=40,
+                            fit=ft.BoxFit.COVER,
+                        ),
+                        width=40,
+                        height=40,
+                        border_radius=20,
+                        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
                     ),
                 ],
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
             padding=pad_sym(horizontal=16, vertical=12),
-            bgcolor="#0B0F19",
+            bgcolor="#000000",
         )
-
+    # Cabeçalho exclusivo da tela Início
+    def build_home_header(search_field: ft.Control) -> ft.Container:
+        return ft.Container(
+            content=ft.Row(
+                [
+                    ft.Image(
+                        src="Tipografia/image.png",
+                        width=150,
+                        height=50,
+                        fit=ft.BoxFit.CONTAIN,
+                    ),
+                    ft.Container(width=10),
+                    ft.Container(
+                        content=search_field,
+                        expand=True,
+                    ),
+                ],
+                spacing=0,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            padding=pad_sym(horizontal=16, vertical=12),
+            bgcolor="#0B1428",
+        )
     # View 1: Início / Feed (Design Figma 8-11)
     def build_home_view() -> ft.Control:
         idx = feed_slide_idx[0]
         banner_info = feed_banner_data[idx]
+
+        def on_home_search_change(e):
+            nonlocal search_query
+            search_query = e.control.value or ""
+            render_current_view()
 
         def next_feed_slide(e):
             feed_slide_idx[0] = (feed_slide_idx[0] + 1) % len(feed_banner_data)
@@ -271,7 +287,24 @@ def MainAppScreen(
         )
 
         # Itens Mais Populares
-        popular_items = catalog_service.list_products(only_popular=True)
+        popular_items = (
+            catalog_service.list_products(search_query=search_query)
+            if search_query.strip()
+            else catalog_service.list_products(only_popular=True)
+        )
+
+        search_field = ft.TextField(
+            hint_text="Buscar jogos e itens...",
+            value=search_query,
+            bgcolor="#161922",
+            border_color="#262A36",
+            focused_border_color="#FFD600",
+            color="#FFFFFF",
+            prefix_icon=ft.Icons.SEARCH,
+            height=44,
+            text_size=13,
+            on_change=on_home_search_change,
+        )
         pop_cards = []
         for p in popular_items:
             pop_cards.append(
@@ -304,16 +337,29 @@ def MainAppScreen(
                 )
             )
 
+        if search_query.strip() and not pop_cards:
+            pop_cards.append(
+                ft.Container(
+                    content=ft.Text(
+                        "Nenhum produto encontrado.",
+                        size=13,
+                        color="#9CA3AF",
+                    ),
+                    padding=16,
+                    margin=mar_sym(horizontal=16, vertical=4),
+                )
+            )
+
         return ft.Column(
             [
-                build_header(),
+                build_home_header(search_field),
                 banner_card,
                 ft.Container(
                     content=ft.Row(
                         [
                             ft.Text("Categorias", size=16, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
                             ft.TextButton(
-                                "Ver todos →",
+                                "Ver todos ?",
                                 style=ft.ButtonStyle(color="#FFD600"),
                                 on_click=lambda e: switch_tab("store"),
                             ),
@@ -326,9 +372,9 @@ def MainAppScreen(
                 ft.Container(
                     content=ft.Row(
                         [
-                            ft.Text("Mais populares", size=16, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
+                            ft.Text("Resultados da pesquisa" if search_query.strip() else "Mais populares", size=16, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
                             ft.TextButton(
-                                "Ver todos →",
+                                "Ver todos ?",
                                 style=ft.ButtonStyle(color="#FFD600"),
                                 on_click=lambda e: switch_tab("store"),
                             ),
@@ -580,6 +626,7 @@ def MainAppScreen(
         current_tab = tab_name
         if cat:
             selected_category = cat
+        update_nav_colors()
         render_current_view()
 
 
@@ -594,34 +641,99 @@ def MainAppScreen(
         page.update()
 
     # Barra Inferior de Navegação
+    home_icon = ft.Icon(ft.Icons.HOME, size=17)
+    store_icon = ft.Icon(ft.Icons.SHOPPING_BAG, size=17)
+    wallet_icon = ft.Icon(ft.Icons.ACCOUNT_BALANCE_WALLET, size=17)
+
+    home_label = ft.Text(
+        "Início", size=9, font_family="MontserratSemiBold"
+    )
+    store_label = ft.Text(
+        "Loja", size=9, font_family="MontserratSemiBold"
+    )
+    wallet_label = ft.Text(
+        "Carteira", size=9, font_family="MontserratSemiBold"
+    )
+
+    home_indicator = ft.Container(width=18, height=3, border_radius=16)
+    store_indicator = ft.Container(width=18, height=3, border_radius=16)
+    wallet_indicator = ft.Container(width=18, height=3, border_radius=16)
+
+    home_button = ft.Container(
+        content=ft.Column(
+            [home_icon, home_label, ft.Container(height=4), home_indicator],
+            spacing=2,
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        alignment=ft.Alignment(0, 0),
+        expand=True,
+        on_click=lambda e: switch_tab("home"),
+    )
+
+    store_button = ft.Container(
+        content=ft.Column(
+            [store_icon, store_label, ft.Container(height=4), store_indicator],
+            spacing=2,
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        alignment=ft.Alignment(0, 0),
+        expand=True,
+        on_click=lambda e: switch_tab("store"),
+    )
+
+    wallet_button = ft.Container(
+        content=ft.Column(
+            [wallet_icon, wallet_label, ft.Container(height=4), wallet_indicator],
+            spacing=2,
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        alignment=ft.Alignment(0, 0),
+        expand=True,
+        on_click=lambda e: switch_tab("wallet"),
+    )
+
     nav_bar = ft.Container(
         content=ft.Row(
-            [
-                ft.IconButton(
-                    icon=ft.Icons.HOME,
-                    icon_color="#FFD600" if current_tab == "home" else "#6B7280",
-                    tooltip="Início",
-                    on_click=lambda e: switch_tab("home"),
-                ),
-                ft.IconButton(
-                    icon=ft.Icons.SHOPPING_BAG,
-                    icon_color="#FFD600" if current_tab == "store" else "#6B7280",
-                    tooltip="Loja",
-                    on_click=lambda e: switch_tab("store"),
-                ),
-                ft.IconButton(
-                    icon=ft.Icons.ACCOUNT_BALANCE_WALLET,
-                    icon_color="#FFD600" if current_tab == "wallet" else "#6B7280",
-                    tooltip="Carteira",
-                    on_click=lambda e: switch_tab("wallet"),
-                ),
-            ],
+            [home_button, store_button, wallet_button],
             alignment=ft.MainAxisAlignment.SPACE_AROUND,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=0,
         ),
-        bgcolor="#0B0F19",
-        padding=pad_sym(vertical=8),
-        border=ft.Border(top=ft.BorderSide(1, "#161922")),
+        bgcolor="#11131B",
+        width=353,
+        height=73,
+        padding=pad_sym(horizontal=12, vertical=6),
+        border_radius=12,
     )
+
+    def update_nav_colors():
+        active_color = "#FFD600"
+        inactive_color = "#9CA3AF"
+
+        home_active = current_tab == "home"
+        store_active = current_tab == "store"
+        wallet_active = current_tab == "wallet"
+
+        home_icon.color = active_color if home_active else inactive_color
+        home_label.color = active_color if home_active else inactive_color
+        home_label.font_family = "MontserratBold" if home_active else "MontserratSemiBold"
+        home_indicator.bgcolor = active_color if home_active else None
+
+        store_icon.color = active_color if store_active else inactive_color
+        store_label.color = active_color if store_active else inactive_color
+        store_label.font_family = "MontserratBold" if store_active else "MontserratSemiBold"
+        store_indicator.bgcolor = active_color if store_active else None
+
+        wallet_icon.color = active_color if wallet_active else inactive_color
+        wallet_label.color = active_color if wallet_active else inactive_color
+        wallet_label.font_family = "MontserratBold" if wallet_active else "MontserratSemiBold"
+        wallet_indicator.bgcolor = active_color if wallet_active else None
+
+    # Define as cores iniciais da navegação
+    update_nav_colors()
 
     # Renderiza visão inicial
     render_current_view()
@@ -634,9 +746,24 @@ def MainAppScreen(
             ],
             expand=True,
         ),
-        bgcolor="#0B0F19",
+        bgcolor="#000000",
         expand=True,
     )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

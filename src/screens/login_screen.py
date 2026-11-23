@@ -1,63 +1,85 @@
 ﻿import flet as ft
 
 
-def LoginScreen(page, auth_service, on_login_success, on_back=None):
+def LoginScreen(page, auth_service, on_login_success, on_back=None, on_create_account=None):
 
     # Identidade visual VECTRA
-    BLACK = "#050505"
+    BLACK = "#000000"
     WHITE = "#FFFFFF"
     GRAY = "#A0A0A0"
     YELLOW = "#FFD600"
-    FACEBOOK_BLUE = "#1877F2"
 
-    field_border = ft.UnderlineInputBorder()
+    field_border = {
+        ft.ControlState.DEFAULT: ft.UnderlineInputBorder(side=ft.BorderSide(width=1, color="#FFFFFF")),
+        ft.ControlState.FOCUSED: ft.UnderlineInputBorder(side=ft.BorderSide(width=1, color="#FFFFFF")),
+    }
+
+    def make_password_toggle(field):
+        def toggle_visibility(e):
+            field.password = not field.password
+            e.control.icon = (
+                ft.Icons.VISIBILITY_OFF
+                if not field.password
+                else ft.Icons.VISIBILITY
+            )
+            field.update()
+            e.control.update()
+
+        return ft.IconButton(
+            icon=ft.Icons.VISIBILITY,
+            icon_color="#777777",
+            icon_size=18,
+            width=28,
+            height=28,
+            padding=0,
+            style=ft.ButtonStyle(padding=0),
+            on_click=toggle_visibility,
+        )
 
     # Campo de e-mail
     email_input = ft.TextField(
-        value="Saintpablo333@gmail.com",
-        hint_text="Digite seu e-mail",
+        value="",
+        hint_text="E-mail",
         width=320,
         height=48,
         color=WHITE,
+        content_padding=ft.Padding.only(left=0, top=0, right=0, bottom=5),
         hint_style=ft.TextStyle(color="#777777"),
         bgcolor=BLACK,
         border=field_border,
-        border_width=2,
         cursor_color=YELLOW,
         text_size=13,
     )
 
     # Campo de senha
     password_input = ft.TextField(
-        value="Vectra777",
-        hint_text="Digite sua senha",
+        value="",
+        hint_text="Senha",
         width=320,
         height=48,
         color=WHITE,
+        content_padding=ft.Padding.only(left=0, top=0, right=0, bottom=5),
         hint_style=ft.TextStyle(color="#777777"),
         bgcolor=BLACK,
         border=field_border,
-        border_width=2,
         cursor_color=YELLOW,
         password=True,
-        can_reveal_password=True,
         text_size=13,
     )
+    password_input.suffix = make_password_toggle(password_input)
 
     error_text = ft.Text(
         "",
         color="#FF5555",
         size=11,
-        font_family="PressStart2P",
         text_align=ft.TextAlign.CENTER,
         visible=False,
     )
 
     status_text = ft.Text(
         "",
-        color=GRAY,
+        color=WHITE,
         size=10,
-        font_family="PressStart2P",
         text_align=ft.TextAlign.CENTER,
         visible=False,
     )
@@ -97,22 +119,18 @@ def LoginScreen(page, auth_service, on_login_success, on_back=None):
 
     # Login social
     def handle_google(e):
-        set_status("Login com Google ainda não configurado.")
-        page.update()
-
-    def handle_facebook(e):
-        set_status("Login com Facebook ainda não configurado.")
+        set_status("Login com Google ainda n\u00e3o configurado.")
         page.update()
 
     # Recuperação de senha
     def handle_forgot_password(e):
-        set_status("Recuperação de senha ainda não implementada.")
+        set_status("Recupera\u00e7\u00e3o de senha ainda n\u00e3o implementada.")
         page.update()
 
     # Cadastro
     def handle_create_account(e):
-        set_status("Cadastro de conta ainda não implementado.")
-        page.update()
+        if on_create_account:
+            on_create_account()
 
     arcade_shape = ft.RoundedRectangleBorder(radius=0)
 
@@ -123,7 +141,6 @@ def LoginScreen(page, auth_service, on_login_success, on_back=None):
             size=13,
             weight=ft.FontWeight.BOLD,
             color=BLACK,
-            font_family="PressStart2P",
         ),
         width=320,
         height=48,
@@ -154,7 +171,7 @@ def LoginScreen(page, auth_service, on_login_success, on_back=None):
                 ),
             ],
             alignment=ft.MainAxisAlignment.CENTER,
-            spacing=24,
+            spacing=4,
         ),
         width=320,
         height=46,
@@ -163,119 +180,77 @@ def LoginScreen(page, auth_service, on_login_success, on_back=None):
         on_click=handle_google,
     )
 
-    # Botão Facebook
-    facebook_button = ft.Button(
-        content=ft.Row(
-            controls=[
-                ft.Text(
-                    "f",
-                    size=22,
-                    weight=ft.FontWeight.BOLD,
-                    color=WHITE,
-                ),
-                ft.Text(
-                    "Continuar com Facebook",
-                    size=12,
-                    weight=ft.FontWeight.BOLD,
-                    color=WHITE,
-                ),
-            ],
-            alignment=ft.MainAxisAlignment.CENTER,
-            spacing=24,
-        ),
-        width=320,
-        height=46,
-        bgcolor=FACEBOOK_BLUE,
-        style=ft.ButtonStyle(shape=arcade_shape),
-        on_click=handle_facebook,
-    )
-
     # Tela de login
     return ft.Container(
         content=ft.Column(
             controls=[
                 # Logo
-                ft.Text(
-                    "VECTRA",
-                    size=28,
-                    weight=ft.FontWeight.BOLD,
-                    color=YELLOW,
-                    font_family="PressStart2P",
-                    text_align=ft.TextAlign.CENTER,
-                ),
-                ft.Text(
-                    "SUA LOJA GAME",
-                    size=10,
-                    color=GRAY,
-                    font_family="PressStart2P",
-                    text_align=ft.TextAlign.CENTER,
+                ft.Image(
+                    src="Tipografia/image.png",
+                    width=180,
+                    height=60,
+                    fit=ft.BoxFit.CONTAIN,
                 ),
                 # E-mail
+                email_input,
+                # Grupo da senha, recuperação e entrada
                 ft.Column(
                     controls=[
-                        ft.Text("E-mail", size=11, color=WHITE),
-                        email_input,
-                    ],
-                    spacing=24,
-                ),
-                # Senha
-                ft.Column(
-                    controls=[
-                        ft.Text("Senha", size=11, color=WHITE),
+                        # Senha
                         password_input,
-                    ],
-                    spacing=24,
-                ),
-                # Esqueci minha senha + 10 px até o botão ENTRAR
-                ft.Column(
-                    controls=[
-                        ft.Container(
-                            width=320,
-                            content=ft.Row(
-                                controls=[
-                                    ft.TextButton(
-                                        content=ft.Text(
-                                            "Esqueci minha senha",
-                                            size=11,
-                                            color=YELLOW,
-                                        ),
-                                        on_click=handle_forgot_password,
+                        # Esqueci minha senha + 10 px até o botão ENTRAR
+                        ft.Column(
+                            controls=[
+                                ft.Container(
+                                    width=320,
+                                    content=ft.Row(
+                                        controls=[
+                                            ft.TextButton(
+                                                content=ft.Text(
+                                                    "Esqueci minha senha",
+                                                    size=11,
+                                                    color=YELLOW,
+                                                ),
+                                                on_click=handle_forgot_password,
+                                            ),
+                                        ],
+                                        alignment=ft.MainAxisAlignment.END,
                                     ),
-                                ],
-                                alignment=ft.MainAxisAlignment.END,
-                            ),
+                                ),
+                                login_button,
+                            ],
+                            spacing=10,
+                            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                         ),
-                        ft.Container(height=10),
-                        login_button,
                     ],
-                    spacing=0,
+                    spacing=10,
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
                 error_text,
                 status_text,
                 # Login social
                 google_button,
-                facebook_button,
                 # Criar conta
                 ft.Row(
                     controls=[
                         ft.Text(
-                            "Ainda não tem conta?",
+                            "Ainda n\u00e3o tem conta?",
                             size=12,
-                            color=GRAY,
+                            color="#BDBDBD",
                         ),
                         ft.TextButton(
                             content=ft.Text(
-                                "Criar conta",
+                                "Crie uma conta",
                                 size=12,
                                 weight=ft.FontWeight.BOLD,
                                 color=YELLOW,
                             ),
                             on_click=handle_create_account,
+                            style=ft.ButtonStyle(padding=0),
                         ),
                     ],
                     alignment=ft.MainAxisAlignment.CENTER,
-                    spacing=24,
+                    spacing=4,
                 ),
             ],
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -288,3 +263,6 @@ def LoginScreen(page, auth_service, on_login_success, on_back=None):
         expand=True,
         padding=24,
     )
+
+
+
