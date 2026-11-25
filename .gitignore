@@ -25,3 +25,10 @@ vectra.db
 
 src/screens/main_app_screen.pre_fix.bak
 src/screens/main_app_screen.py.bak2
+
+# Backups automáticos e versões temporárias
+*.backup*
+*.bak*
+*.before-*
+*_before_*.py
+*_backup.py

@@ -1,4 +1,4 @@
-"""
+﻿"""
 Testes Unitários do Serviço 1: Vitrine de Itens (CatalogService)
 """
 
@@ -14,7 +14,7 @@ def test_list_products_returns_demo_items(catalog_service):
     names = [p.name for p in products]
     assert "Vandal Prime" in names
     assert "MP40 Cobra" in names
-    assert "Battle Pass Temporada 5" in names
+    assert "Battle Pass" in names
 
 
 def test_filter_products_by_category(catalog_service):
