@@ -1,0 +1,43 @@
+name: CI Pipeline - VECTRA 2.0
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install flake8 bandit
+
+      - name: Check Python syntax compilation
+        run: |
+          python -m compileall src tests main.py
+
+      - name: Lint and syntax checks (flake8)
+        run: |
+          flake8 src tests main.py --count --select=E9,F63,F7,F82 --show-source --statistics
+
+      - name: Security audit with Bandit
+        run: |
+          bandit -r src -ll -ii
+
+      - name: Run automated test suite (Pytest)
+        run: |
+          pytest

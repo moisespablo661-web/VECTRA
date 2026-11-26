@@ -1,4 +1,4 @@
-﻿"""
+"""
 Testes Unitários do Serviço 1: Vitrine de Itens (CatalogService)
 """
 

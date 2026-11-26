@@ -1,4 +1,4 @@
-﻿"""
+"""
 Tela de Abertura / Boas-vindas (WelcomeScreen)
 Fundo espacial retrô em tela cheia, logo VECTRA com transparência nativa
 e botão INICIAR amarelo estilo arcade com texto preto em Press Start 2P.

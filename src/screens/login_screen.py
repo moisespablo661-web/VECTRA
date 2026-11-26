@@ -1,4 +1,4 @@
-﻿import flet as ft
+import flet as ft
 
 
 def LoginScreen(page, auth_service, on_login_success, on_back=None, on_create_account=None):

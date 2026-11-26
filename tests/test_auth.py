@@ -1,4 +1,4 @@
-﻿
+
 """
 Testes de Autenticação e Segurança de Credenciais (AuthService)
 Valida login por e-mail e username, rejeição de credenciais antigas e proteção de senhas.

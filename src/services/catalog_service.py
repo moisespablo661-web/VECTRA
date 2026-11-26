@@ -6,6 +6,7 @@ Garante a integridade dos dados e que os preços certificados pelo backend sejam
 
 from typing import List, Optional
 import sqlite3
+import unicodedata
 
 from src.database.database import get_connection, DEFAULT_DB_PATH
 from src.models.models import Product
@@ -15,7 +16,25 @@ class CatalogService:
     def __init__(self, db_path: Optional[str] = None):
         self.db_path = db_path or DEFAULT_DB_PATH
 
+    @staticmethod
+    def _normalize_search_text(value: Optional[str]) -> str:
+        normalized = unicodedata.normalize("NFKD", value or "")
+        return "".join(
+            char for char in normalized
+            if not unicodedata.combining(char)
+        ).casefold()
+
     def _map_row_to_product(self, row: sqlite3.Row) -> Product:
+        image_url = (row["image_url"] or "").strip()
+
+        # Corrige nomes antigos para arquivos que existem em assets.
+        image_aliases = {
+            "vandal_prime.png": "Mais populares/Rifle Dourado em Pixel Art.png",
+            "mp40_cobra.png": "Mais populares/download (2).png",
+            "midas.png": "Historico de compras/image.png",
+        }
+        image_url = image_aliases.get(image_url.casefold(), image_url)
+
         return Product(
             id=row["id"],
             name=row["name"],
@@ -23,7 +42,7 @@ class CatalogService:
             category=row["category"],
             description=row["description"],
             price_gc=row["price_gc"],
-            image_url=row["image_url"] or "",
+            image_url=image_url,
             is_popular=bool(row["is_popular"]),
             is_featured=bool(row["is_featured"]),
             created_at=str(row["created_at"]),
@@ -46,11 +65,6 @@ class CatalogService:
                 sql += " AND LOWER(category) = LOWER(?)"
                 params.append(category)
 
-            if search_query and search_query.strip():
-                sql += " AND (LOWER(name) LIKE ? OR LOWER(game) LIKE ? OR LOWER(description) LIKE ?)"
-                term = f"%{search_query.strip().lower()}%"
-                params.extend([term, term, term])
-
             if only_popular:
                 sql += " AND is_popular = 1"
 
@@ -63,7 +77,26 @@ class CatalogService:
             cursor.execute(sql, params)
             rows = cursor.fetchall()
 
-            return [self._map_row_to_product(row) for row in rows]
+            products = [self._map_row_to_product(row) for row in rows]
+
+            if search_query and search_query.strip():
+                term = self._normalize_search_text(search_query.strip())
+
+                if len(term) == 1:
+                    # Uma letra procura pelo in?cio do nome, ignorando acentos.
+                    products = [
+                        product for product in products
+                        if self._normalize_search_text(product.name).startswith(term)
+                    ]
+                else:
+                    # Mais caracteres procuram no nome do produto ou do jogo.
+                    products = [
+                        product for product in products
+                        if term in self._normalize_search_text(product.name)
+                        or term in self._normalize_search_text(product.game)
+                    ]
+
+            return products
         finally:
             conn.close()
 

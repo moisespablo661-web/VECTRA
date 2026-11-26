@@ -32,3 +32,27 @@ src/screens/main_app_screen.py.bak2
 *.before-*
 *_before_*.py
 *_backup.py
+
+# Backups locais e arquivos temporarios
+/backups/
+*backup*
+*.backup*
+*.bak*
+*.before-*
+*_before_*.py
+
+# Bancos de dados de backup
+vectra_backup_*.db
+*_backup*.db
+
+# Backups locais e arquivos temporarios
+/backups/
+*backup*
+*.backup*
+*.bak*
+*.before-*
+*_before_*.py
+
+# Bancos de dados de backup
+vectra_backup_*.db
+*_backup*.db

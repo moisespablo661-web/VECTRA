@@ -1,4 +1,4 @@
-﻿import flet as ft
+import flet as ft
 
 
 def RegisterScreen(page, on_back=None):

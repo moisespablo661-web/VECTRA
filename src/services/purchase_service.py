@@ -158,6 +158,185 @@ class PurchaseService:
         finally:
             conn.close()
 
+    def process_purchase_batch(
+        self,
+        user_id: int,
+        items: Dict[int, int],
+        client_token: Optional[str] = None,
+    ) -> Dict:
+        """
+        Finaliza um carrinho inteiro em uma ?nica transa??o SQLite.
+
+        items deve ser um dicion?rio no formato:
+        {product_id: quantity}
+
+        O pre?o ? sempre consultado no banco. O d?bito agregado e
+        todos os registros do hist?rico s?o confirmados juntos.
+        """
+        if not isinstance(items, dict) or not items:
+            raise ValueError("O carrinho precisa conter pelo menos um produto.")
+
+        normalized_items = {}
+
+        for product_id, quantity in items.items():
+            if type(product_id) is not int or product_id <= 0:
+                raise ValueError("ID de produto inv?lido.")
+
+            if type(quantity) is not int or quantity <= 0:
+                raise ValueError(
+                    f"Quantidade inv?lida para o produto {product_id}."
+                )
+
+            normalized_items[product_id] = quantity
+
+        if client_token is not None:
+            if not isinstance(client_token, str) or not client_token.strip():
+                raise ValueError("Token do carrinho inv?lido.")
+            batch_token = client_token.strip()
+        else:
+            batch_token = uuid.uuid4().hex
+
+        conn = get_connection(self.db_path)
+
+        try:
+            cursor = conn.cursor()
+            cursor.execute("BEGIN IMMEDIATE")
+
+            products = []
+            total_gc = 0
+            item_count = sum(normalized_items.values())
+
+            # Consulta os produtos e seus pre?os oficiais dentro da transa??o.
+            for product_id, quantity in sorted(normalized_items.items()):
+                cursor.execute(
+                    "SELECT * FROM products WHERE id = ?",
+                    (product_id,),
+                )
+                product_row = cursor.fetchone()
+
+                if product_row is None:
+                    raise ProductNotFoundError(
+                        f"Produto ID {product_id} n?o encontrado na vitrine oficial."
+                    )
+
+                product = self.catalog_service._map_row_to_product(
+                    product_row
+                )
+
+                if type(product.price_gc) is not int or product.price_gc <= 0:
+                    raise ValueError(
+                        f"Pre?o inv?lido para o produto {product.name}."
+                    )
+
+                total_gc += product.price_gc * quantity
+                products.append((product, quantity))
+
+            # Cada unidade ter? um transaction_id pr?prio.
+            purchase_records = []
+            unit_index = 0
+
+            for product, quantity in products:
+                for _ in range(quantity):
+                    transaction_id = (
+                        f"batch-{batch_token}-{unit_index}"
+                    )
+                    unit_index += 1
+
+                    cursor.execute(
+                        "SELECT id FROM purchases WHERE transaction_id = ?",
+                        (transaction_id,),
+                    )
+
+                    if cursor.fetchone():
+                        raise DuplicateTransactionError(
+                            "Carrinho duplicado: "
+                            f"transa??o {transaction_id} j? registrada."
+                        )
+
+                    purchase_records.append(
+                        (transaction_id, product)
+                    )
+
+            # Um ?nico d?bito para o valor total do carrinho.
+            new_balance = self.wallet_service.debit_funds_atomic(
+                conn=conn,
+                user_id=user_id,
+                amount_gc=total_gc,
+                description=(
+                    f"Compra VECTRA: carrinho com {item_count} unidade(s)"
+                ),
+            )
+
+            now_str = datetime.now(timezone.utc).strftime(
+                "%Y-%m-%d %H:%M:%S"
+            )
+
+            purchase_ids = []
+            transaction_ids = []
+
+            # Registra uma linha por unidade comprada.
+            for transaction_id, product in purchase_records:
+                cursor.execute(
+                    """
+                    INSERT INTO purchases (
+                        transaction_id,
+                        user_id,
+                        product_id,
+                        product_name,
+                        game,
+                        price_gc,
+                        created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        transaction_id,
+                        user_id,
+                        product.id,
+                        product.name,
+                        product.game,
+                        product.price_gc,
+                        now_str,
+                    ),
+                )
+
+                purchase_ids.append(cursor.lastrowid)
+                transaction_ids.append(transaction_id)
+
+            conn.commit()
+
+            return {
+                "success": True,
+                "purchase_ids": purchase_ids,
+                "transaction_ids": transaction_ids,
+                "total_gc": total_gc,
+                "item_count": item_count,
+                "new_balance": new_balance,
+                "created_at": now_str,
+                "items": [
+                    {
+                        "product_id": product.id,
+                        "product_name": product.name,
+                        "game": product.game,
+                        "price_gc": product.price_gc,
+                        "quantity": quantity,
+                        "subtotal_gc": product.price_gc * quantity,
+                    }
+                    for product, quantity in products
+                ],
+                "message": (
+                    f"Compra do carrinho realizada com sucesso: "
+                    f"{item_count} unidade(s)."
+                ),
+            }
+
+        except Exception:
+            conn.rollback()
+            raise
+
+        finally:
+            conn.close()
+
     def get_user_purchases(
         self,
         user_id: int,
