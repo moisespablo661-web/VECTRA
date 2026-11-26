@@ -114,3 +114,87 @@ def test_sec_07_prevent_catalog_skin_price_manipulation(catalog_service):
             description="Skin com preço negativo",
             price_gc=-1000,
         )
+
+
+def test_sec_08_prevent_type_coercion_balance_manipulation(wallet_service):
+    """Regra 8: Impedir manipulação de saldo via coerção de tipos (booleanos/strings/None)."""
+    user_id = 1
+    # Booleanos em Python herdam de int: True == 1. Devem ser estritamente bloqueados.
+    with pytest.raises(InvalidAmountError):
+        wallet_service.add_funds(user_id, True)
+    with pytest.raises(InvalidAmountError):
+        wallet_service.add_funds(user_id, False)
+
+    # Verificação de saldo suficiente também deve rejeitar booleanos e tipos inválidos
+    assert wallet_service.has_sufficient_balance(user_id, True) is False
+    assert wallet_service.has_sufficient_balance(user_id, False) is False
+    assert wallet_service.has_sufficient_balance(user_id, -100) is False
+
+
+def test_sec_09_prevent_batch_purchase_duplicate_token(purchase_service, wallet_service, catalog_service):
+    """Regra 9: Impedir ataque de repetição (replay) em compras múltiplas/carrinho."""
+    user_id = 1
+    wallet_service.add_funds(user_id, 5000)
+    bp = catalog_service.list_products(search_query="Battle Pass")[0]
+    token = "sec-batch-token-anti-replay-001"
+
+    # Primeira compra em lote
+    res = purchase_service.process_purchase_batch(
+        user_id=user_id,
+        items={bp.id: 1},
+        client_token=token,
+    )
+    assert res["success"] is True
+
+    # Segunda tentativa imediata com o mesmo token DEVE ser bloqueada
+    with pytest.raises(DuplicateTransactionError):
+        purchase_service.process_purchase_batch(
+            user_id=user_id,
+            items={bp.id: 1},
+            client_token=token,
+        )
+
+
+def test_sec_10_transactional_integrity_and_complete_rollback(purchase_service, wallet_service, catalog_service, temp_db):
+    """Regra 10: Garantir atomicidade estrita: falha no registro desfaz integralmente o débito financeiro."""
+    from src.database.database import get_connection
+    user_id = 1
+    wallet_service.add_funds(user_id, 2000)
+    initial_balance = wallet_service.get_balance(user_id)
+
+    item = catalog_service.list_products(search_query="Battle Pass")[0]
+
+    # Simula falha na tabela purchases via Trigger temporário no SQLite
+    conn = get_connection(temp_db)
+    try:
+        conn.execute(
+            """
+            CREATE TRIGGER force_sec_purchase_abort
+            BEFORE INSERT ON purchases
+            BEGIN
+                SELECT RAISE(ABORT, 'Simulação de falha catastrófica de integridade');
+            END;
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Tentativa de compra deve falhar
+    with pytest.raises(Exception):
+        purchase_service.process_purchase(user_id=user_id, product_id=item.id)
+
+    # Saldo DEVE permanecer rigorosamente idêntico ao valor inicial (rollback total)
+    assert wallet_service.get_balance(user_id) == initial_balance
+
+    # Nenhuma transação de débito órfã pode ter permanecido
+    conn = get_connection(temp_db)
+    try:
+        debit_count = conn.execute(
+            "SELECT COUNT(*) FROM wallet_transactions WHERE user_id = ? AND type = 'DEBIT'",
+            (user_id,),
+        ).fetchone()[0]
+        assert debit_count == 0
+    finally:
+        conn.close()
+

@@ -1,0 +1,17 @@
+.venv
+venv
+ENV
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+*.db
+*.db-journal
+*.db-wal
+backups
+*.bak
+*.backup*
+*.before-*
+diff_revisao_vectra.txt
+.git
+.github
