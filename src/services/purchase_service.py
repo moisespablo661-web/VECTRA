@@ -165,13 +165,13 @@ class PurchaseService:
         client_token: Optional[str] = None,
     ) -> Dict:
         """
-        Finaliza um carrinho inteiro em uma ?nica transa??o SQLite.
+        Finaliza um carrinho inteiro em uma única transação SQLite.
 
-        items deve ser um dicion?rio no formato:
+        items deve ser um dicionário no formato:
         {product_id: quantity}
 
-        O pre?o ? sempre consultado no banco. O d?bito agregado e
-        todos os registros do hist?rico s?o confirmados juntos.
+        O preço é sempre consultado no banco. O débito agregado e
+        todos os registros do histórico são confirmados juntos.
         """
         if not isinstance(items, dict) or not items:
             raise ValueError("O carrinho precisa conter pelo menos um produto.")
@@ -180,18 +180,18 @@ class PurchaseService:
 
         for product_id, quantity in items.items():
             if type(product_id) is not int or product_id <= 0:
-                raise ValueError("ID de produto inv?lido.")
+                raise ValueError("ID de produto inválido.")
 
             if type(quantity) is not int or quantity <= 0:
                 raise ValueError(
-                    f"Quantidade inv?lida para o produto {product_id}."
+                    f"Quantidade inválida para o produto {product_id}."
                 )
 
             normalized_items[product_id] = quantity
 
         if client_token is not None:
             if not isinstance(client_token, str) or not client_token.strip():
-                raise ValueError("Token do carrinho inv?lido.")
+                raise ValueError("Token do carrinho inválido.")
             batch_token = client_token.strip()
         else:
             batch_token = uuid.uuid4().hex
@@ -206,7 +206,7 @@ class PurchaseService:
             total_gc = 0
             item_count = sum(normalized_items.values())
 
-            # Consulta os produtos e seus pre?os oficiais dentro da transa??o.
+            # Consulta os produtos e seus preços oficiais dentro da transação.
             for product_id, quantity in sorted(normalized_items.items()):
                 cursor.execute(
                     "SELECT * FROM products WHERE id = ?",
@@ -216,7 +216,7 @@ class PurchaseService:
 
                 if product_row is None:
                     raise ProductNotFoundError(
-                        f"Produto ID {product_id} n?o encontrado na vitrine oficial."
+                        f"Produto ID {product_id} não encontrado na vitrine oficial."
                     )
 
                 product = self.catalog_service._map_row_to_product(
@@ -225,13 +225,13 @@ class PurchaseService:
 
                 if type(product.price_gc) is not int or product.price_gc <= 0:
                     raise ValueError(
-                        f"Pre?o inv?lido para o produto {product.name}."
+                        f"Preço inválido para o produto {product.name}."
                     )
 
                 total_gc += product.price_gc * quantity
                 products.append((product, quantity))
 
-            # Cada unidade ter? um transaction_id pr?prio.
+            # Cada unidade terá um transaction_id próprio.
             purchase_records = []
             unit_index = 0
 
@@ -250,14 +250,14 @@ class PurchaseService:
                     if cursor.fetchone():
                         raise DuplicateTransactionError(
                             "Carrinho duplicado: "
-                            f"transa??o {transaction_id} j? registrada."
+                            f"transação {transaction_id} já registrada."
                         )
 
                     purchase_records.append(
                         (transaction_id, product)
                     )
 
-            # Um ?nico d?bito para o valor total do carrinho.
+            # Um único débito para o valor total do carrinho.
             new_balance = self.wallet_service.debit_funds_atomic(
                 conn=conn,
                 user_id=user_id,

@@ -30,10 +30,18 @@ class CatalogService:
         # Corrige nomes antigos para arquivos que existem em assets.
         image_aliases = {
             "vandal_prime.png": "Mais populares/Rifle Dourado em Pixel Art.png",
+            "vandal_reaver.png": "download (6).png",
             "mp40_cobra.png": "Mais populares/download (2).png",
             "midas.png": "Historico de compras/image.png",
         }
         image_url = image_aliases.get(image_url.casefold(), image_url)
+
+        # O Flet já usa assets_dir="assets".
+        # Portanto, os caminhos devem ser relativos à pasta assets,
+        # sem repetir o prefixo "assets/".
+        if image_url and not image_url.startswith(("http://", "https://")):
+            if image_url.startswith("assets/"):
+                image_url = image_url[len("assets/"):]
 
         return Product(
             id=row["id"],
@@ -83,7 +91,7 @@ class CatalogService:
                 term = self._normalize_search_text(search_query.strip())
 
                 if len(term) == 1:
-                    # Uma letra procura pelo in?cio do nome, ignorando acentos.
+                    # Uma letra procura pelo início do nome, ignorando acentos.
                     products = [
                         product for product in products
                         if self._normalize_search_text(product.name).startswith(term)

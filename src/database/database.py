@@ -262,7 +262,7 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
                     "Vandal Prime",
                     "Valorant",
                     "Skins",
-                    "A skin lend?ria com finalizador especial e efeitos de recarga de plasma.",
+                    "A skin lendária com finalizador especial e efeitos de recarga de plasma.",
                     1775,
                     "vandal_prime.png",
                     1,
@@ -272,7 +272,7 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
                     "MP40 Cobra",
                     "Free Fire",
                     "Skins",
-                    "Arma evolutiva lend?ria com visual flamejante e alta taxa de disparo.",
+                    "Arma evolutiva lendária com visual flamejante e alta taxa de disparo.",
                     1500,
                     "mp40_cobra.png",
                     1,
@@ -282,7 +282,7 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
                     "Battle Pass",
                     "Fortnite",
                     "Itens",
-                    "Passe de batalha completo com mais de 50 n?veis e recompensas exclusivas.",
+                    "Passe de batalha completo com mais de 50 níveis e recompensas exclusivas.",
                     800,
                     "battle_pass.png",
                     1,
@@ -292,7 +292,7 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
                     "Vandal Reaver",
                     "Valorant",
                     "Skins",
-                    "Arma m?stica com tem?tica de trevas e efeitos sonoros de sino espectral.",
+                    "Arma mística com temática de trevas e efeitos sonoros de sino espectral.",
                     1775,
                     "vandal_reaver.png",
                     0,
@@ -302,7 +302,7 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
                     "Midas",
                     "Fortnite",
                     "Skins",
-                    "Traje cl?ssico do l?der com toque de ouro puro e estilo espi?o.",
+                    "Traje clássico do líder com toque de ouro puro e estilo espião.",
                     1500,
                     "midas.png",
                     0,
@@ -329,10 +329,10 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
                     0,
                 ),
                 (
-                    "Drag?o Azul",
+                    "Dragão Azul",
                     "Free Fire",
                     "Skins",
-                    "Skin cosm?tica de arma Drag?o Azul.",
+                    "Skin cosmética de arma Dragão Azul.",
                     600,
                     "download (4).png",
                     0,
@@ -352,7 +352,7 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
                     "Ye",
                     "Fortnite",
                     "Skins",
-                    "Personagem personalizado inspirado na est?tica Donda. Conte?do fict?cio exclusivo do GameCraft, n?o oficial do Fortnite.",
+                    "Personagem personalizado inspirado na estética Donda. Conteúdo fictício exclusivo do GameCraft, não oficial do Fortnite.",
                     3000,
                     "image.png",
                     0,
@@ -425,7 +425,7 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
 
         except sqlite3.Error as rollback_error:
             raise RuntimeError(
-                "Falha ao reverter as altera??es do seed_demo_data."
+                "Falha ao reverter as alterações do seed_demo_data."
             ) from rollback_error
 
         raise

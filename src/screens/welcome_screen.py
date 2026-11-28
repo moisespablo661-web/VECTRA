@@ -1,7 +1,6 @@
 """
 Tela de Abertura / Boas-vindas (WelcomeScreen)
-Fundo espacial retrô em tela cheia, logo VECTRA com transparência nativa
-e botão INICIAR amarelo estilo arcade com texto preto em Press Start 2P.
+Fundo espacial retrô em tela cheia (GIF), logo VECTRA e botão INICIAR.
 """
 
 from typing import Callable, Optional
@@ -9,9 +8,10 @@ import flet as ft
 
 
 def WelcomeScreen(
-    page: ft.Page, on_get_started: Optional[Callable] = None
+    page: ft.Page,
+    on_get_started: Optional[Callable] = None,
 ) -> ft.Stack:
-  """Cria e retorna o componente da tela inicial de boas-vindas."""
+  """Exibe o GIF de fundo com a identidade da VECTRA e o botão INICIAR."""
   imagem_fundo = "Vectra video/asteroids_vectra_arcade.gif"
   imagem_tipografia = "Tipografia/image.png"
 
@@ -19,7 +19,6 @@ def WelcomeScreen(
     if on_get_started:
       on_get_started()
 
-  # Botao pixelado com texto e clique funcionais
   button_content = ft.Text(
       "INICIAR",
       size=14,
@@ -51,10 +50,10 @@ def WelcomeScreen(
       alignment=ft.Alignment(0, 0),
       on_click=handle_click,
   )
+
   conteudo_frente = ft.Container(
       content=ft.Column(
           [
-              # Logo VECTRA com transparência real
               ft.Image(
                   src=imagem_tipografia,
                   width=340,
@@ -80,7 +79,6 @@ def WelcomeScreen(
 
   return ft.Stack(
       controls=[
-          # Camada 1: Fundo espacial de Asteroids em tela cheia
           ft.Container(
               content=ft.Image(
                   src=imagem_fundo,
@@ -91,22 +89,14 @@ def WelcomeScreen(
               width=float("inf"),
               height=float("inf"),
           ),
-          # Camada 2: Película escura leve para dar leitura ao conteúdo
           ft.Container(
               bgcolor="#000000",
               opacity=0.35,
               width=float("inf"),
               height=float("inf"),
           ),
-          # Camada 3: Conteúdo centralizado na frente
           conteudo_frente,
       ],
       alignment=ft.Alignment(0, 0),
       expand=True,
   )
-
-
-
-
-
-

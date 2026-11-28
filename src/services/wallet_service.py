@@ -28,7 +28,7 @@ class WalletService:
 
     def get_wallet(self, user_id: int) -> Wallet:
         """
-        Retorna a carteira do usu?rio com cria??o protegida contra concorr?ncia.
+        Retorna a carteira do usuário com criação protegida contra concorrência.
         """
         if (
             isinstance(user_id, bool)
