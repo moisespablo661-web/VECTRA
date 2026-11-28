@@ -429,3 +429,103 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
             ) from rollback_error
 
         raise
+
+
+
+
+
+def reset_demo_state(db_path: Optional[str] = None) -> None:
+    """Restaura a conta demonstrativa com 800 GC e o histórico fictício original."""
+    conn = get_connection(db_path)
+    try:
+        cursor = conn.cursor()
+
+        cursor.execute(
+            "SELECT id FROM users WHERE username = ? OR LOWER(email) = ?",
+            ("saintpablo333", "saintpablo333@gmail.com"),
+        )
+        user = cursor.fetchone()
+
+        if user is None:
+            raise RuntimeError("Conta demonstrativa não encontrada.")
+
+        user_id = user["id"]
+
+        # Localiza os produtos usados no histórico fictício.
+        demo_items = [
+            ("Vandal Reaver", "Valorant", 1775, "tx-hist-001"),
+            ("MP40 Cobra", "Free Fire", 500, "tx-hist-002"),
+            ("Midas", "Fortnite", 1500, "tx-hist-003"),
+        ]
+
+        demo_purchases = []
+        for name, game, price, transaction_id in demo_items:
+            cursor.execute(
+                "SELECT id FROM products WHERE name = ?",
+                (name,),
+            )
+            product = cursor.fetchone()
+
+            if product is None:
+                raise RuntimeError(
+                    f"Produto necessário ao histórico demonstrativo não encontrado: {name}"
+                )
+
+            demo_purchases.append(
+                (
+                    transaction_id,
+                    user_id,
+                    product["id"],
+                    name,
+                    game,
+                    price,
+                    "2026-10-16 20:20:00",
+                )
+            )
+
+        # Limpa somente os registros da conta demonstrativa.
+        cursor.execute("DELETE FROM purchases WHERE user_id = ?", (user_id,))
+        cursor.execute(
+            "DELETE FROM wallet_transactions WHERE user_id = ?",
+            (user_id,),
+        )
+
+        # Restaura a carteira para 800 GC.
+        cursor.execute(
+            """
+            INSERT INTO wallets (user_id, balance_gc)
+            VALUES (?, 800)
+            ON CONFLICT(user_id) DO UPDATE SET
+                balance_gc = 800,
+                updated_at = CURRENT_TIMESTAMP
+            """,
+            (user_id,),
+        )
+
+        # Mantém o crédito inicial no histórico financeiro.
+        cursor.execute(
+            """
+            INSERT INTO wallet_transactions
+                (user_id, type, amount_gc, balance_after, description)
+            VALUES (?, 'CREDIT', 800, 800, 'Saldo demonstrativo inicial')
+            """,
+            (user_id,),
+        )
+
+        # Recria as três compras fictícias exibidas no histórico.
+        cursor.executemany(
+            """
+            INSERT INTO purchases
+                (transaction_id, user_id, product_id, product_name,
+                 game, price_gc, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            demo_purchases,
+        )
+
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()

@@ -94,7 +94,10 @@ class CatalogService:
                     # Uma letra procura pelo início do nome, ignorando acentos.
                     products = [
                         product for product in products
-                        if self._normalize_search_text(product.name).startswith(term)
+                        if (
+                            self._normalize_search_text(product.name).startswith(term)
+                            or self._normalize_search_text(product.game).startswith(term)
+                        )
                     ]
                 else:
                     # Mais caracteres procuram no nome do produto ou do jogo.

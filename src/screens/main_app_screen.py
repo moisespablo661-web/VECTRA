@@ -1,10 +1,10 @@
 """
 Tela Principal da AplicaÃ§Ã£o (MainAppScreen)
 Integra as trÃªs telas oficiais dos mockups Figma:
-1. Feed / InÃ­cio (node-id=8-11)
+1. Feed / Inicio (node-id=8-11)
 2. Loja (node-id=250-57)
 3. Carteira (node-id=185-23)
-Totalmente compatÃ­vel com Flet 1.1.2.
+Totalmente compativel com Flet 1.1.2.
 """
 from typing import Callable, Optional
 from datetime import datetime
@@ -260,7 +260,7 @@ def MainAppScreen(
         height=46,
         alignment=ft.Alignment(0, 0),
         image=ft.DecorationImage(
-            src='assets/Botão/botao_pixelado.png',
+            src='Botão/botao_pixelado.png',
             fit=ft.BoxFit.FILL,
         ),
         content=ft.Text(
@@ -272,8 +272,6 @@ def MainAppScreen(
             text_align=ft.TextAlign.CENTER,
             no_wrap=True,
         ),
-        ink=True,
-        on_click=lambda e: open_catalog_view(),
     )
     feed_overlay = ft.Container(
         expand=True,
@@ -322,13 +320,13 @@ def MainAppScreen(
         content=ft.Stack(
             controls=[
                 feed_image_control,
-                feed_overlay,
                 ft.Container(
                     content=feed_dots_row,
                     alignment=ft.Alignment(0, 1),
                     padding=pad_sym(vertical=12),
                     expand=True,
                 ),
+                feed_overlay,
             ],
             fit=ft.StackFit.EXPAND,
             expand=True,
@@ -519,9 +517,12 @@ def MainAppScreen(
         def on_home_search_change(e):
             nonlocal search_query
             search_query = e.control.value or ""
+            update_home_search_results(search_query)
+            page.update()
 
         def on_home_search_submit(e):
-            render_current_view()
+            update_home_search_results(search_query)
+            page.update()
 
         search_field = ft.TextField(
             hint_text="Buscar jogos e itens...",
@@ -537,13 +538,222 @@ def MainAppScreen(
             on_submit=on_home_search_submit,
         )
 
+        # Área independente dos resultados para preservar o foco da pesquisa.
+        search_results = ft.Column(spacing=4, visible=False)
+
+        def open_home_product_details(product):
+            if product.image_url:
+                detail_image = ft.Image(
+                    src=product.image_url,
+                    width=320,
+                    height=210,
+                    fit=ft.BoxFit.CONTAIN,
+                )
+            else:
+                detail_image = ft.Container(
+                    content=ft.Icon(
+                        ft.Icons.IMAGE_NOT_SUPPORTED,
+                        color="#7D8BA5",
+                        size=48,
+                    ),
+                    width=320,
+                    height=210,
+                    bgcolor="#1B2435",
+                    alignment=ft.Alignment(0, 0),
+                    border_radius=10,
+                )
+
+            formatted_price = f"{product.price_gc:,}".replace(",", ".")
+
+            def back_to_home_view(e=None):
+                nav_bar.visible = True
+                render_current_view()
+
+            details_view = ft.Container(
+                expand=True,
+                bgcolor="#0B0F19",
+                padding=24,
+                content=ft.Column(
+                    [
+                        ft.TextButton(
+                            "← Voltar",
+                            on_click=back_to_home_view,
+                        ),
+                        detail_image,
+                        ft.Text(
+                            product.name,
+                            font_family="MontserratBold",
+                            color="#FFFFFF",
+                            size=24,
+                            weight=ft.FontWeight.BOLD,
+                        ),
+                        ft.Text(
+                            f"{product.game} • {product.category}",
+                            color="#9AA8C0",
+                            size=13,
+                        ),
+                        ft.Text(
+                            f"{formatted_price} GC",
+                            color="#FFD600",
+                            size=20,
+                            weight=ft.FontWeight.BOLD,
+                        ),
+                        ft.Text(
+                            product.description or "Descrição não disponível.",
+                            color="#FFFFFF",
+                            size=14,
+                        ),
+                        ft.Row(
+                            [
+                                ft.FilledButton(
+                                    "Adicionar ao carrinho",
+                                    bgcolor="#1F2937",
+                                    color="#FFFFFF",
+                                    style=ft.ButtonStyle(
+                                        text_style=ft.TextStyle(
+                                            font_family="MontserratBold",
+                                            weight=ft.FontWeight.BOLD,
+                                        ),
+                                    ),
+                                    on_click=lambda e, selected=product: add_to_cart(selected),
+                                ),
+                                ft.FilledButton(
+                                    "Comprar agora",
+                                    bgcolor="#FFD600",
+                                    color="#0B0F19",
+                                    on_click=lambda e, selected=product: handle_buy_product(selected),
+                                ),
+                            ],
+                            spacing=12,
+                        ),
+                    ],
+                    spacing=16,
+                    scroll=ft.ScrollMode.AUTO,
+                    horizontal_alignment=ft.CrossAxisAlignment.START,
+                ),
+            )
+
+            header_area.content = None
+            nav_bar.visible = False
+            content_area.controls.clear()
+            content_area.controls.append(details_view)
+            page.update()
+
+        def update_home_search_results(query: str):
+            search_results.controls.clear()
+            search_results.visible = bool(query.strip())
+
+            if not query.strip():
+                return
+
+            products = catalog_service.list_products(search_query=query)
+
+            if not products:
+                search_results.controls.append(
+                    ft.Container(
+                        content=ft.Text(
+                            "Nenhum produto encontrado.",
+                            size=13,
+                            color="#9CA3AF",
+                        ),
+                        padding=16,
+                    )
+                )
+                return
+
+            for product in products:
+                result_image = (
+                    ft.Image(
+                        src=product.image_url,
+                        width=220,
+                        height=130,
+                        fit=ft.BoxFit.CONTAIN,
+                    )
+                    if product.image_url
+                    else ft.Container(
+                        content=ft.Icon(
+                            ft.Icons.IMAGE_NOT_SUPPORTED,
+                            color="#7D8BA5",
+                            size=32,
+                        ),
+                        width=220,
+                        height=130,
+                        bgcolor="#1B2435",
+                        alignment=ft.Alignment(0, 0),
+                        border_radius=8,
+                    )
+                )
+
+                search_results.controls.append(
+                    ft.Container(
+                        content=ft.Column(
+                            [
+                                result_image,
+                                ft.Text(
+                                    product.name,
+                                    size=13,
+                                    weight=ft.FontWeight.BOLD,
+                                    color="#FFFFFF",
+                                ),
+                                ft.Text(
+                                    product.game,
+                                    size=11,
+                                    color="#9CA3AF",
+                                ),
+                                ft.Row(
+                                    [
+                                        ft.Text(
+                                            f"{product.price_gc:,} GC",
+                                            size=13,
+                                            weight=ft.FontWeight.BOLD,
+                                            color="#FFD600",
+                                        ),
+                                        ft.FilledButton(
+                                            "Adicionar ao carrinho",
+                                            bgcolor="#FFD600",
+                                            color="#0B0F19",
+                                            height=32,
+                                            style=ft.ButtonStyle(
+                                                text_style=ft.TextStyle(
+                                                    font_family="MontserratBold",
+                                                    weight=ft.FontWeight.BOLD,
+                                                ),
+                                            ),
+                                            on_click=lambda e, prod=product: add_to_cart(prod),
+                                        ),
+                                    ],
+                                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                ),
+                            ],
+                            spacing=8,
+                        ),
+                        padding=12,
+                        bgcolor="#161922",
+                        border_radius=10,
+                        margin=mar_sym(horizontal=16, vertical=4),
+                        ink=True,
+                        on_click=lambda e, selected=product: (
+                            open_home_product_details(selected)
+                        ),
+                    )
+                )
+
         # Vitrine de itens populares
 
         def open_featured_product(product_name: str):
-            nonlocal search_query, selected_category
-            search_query = product_name
-            selected_category = "Todos"
-            switch_tab("store")
+            products = catalog_service.list_products()
+            product = next(
+                (item for item in products if item.name == product_name),
+                None,
+            )
+
+            if product:
+                open_home_product_details(product)
+            else:
+                show_alert(
+                    f"Produto {product_name} não encontrado.",
+                    is_error=True,
+                )
 
         popular_visuals = [
             {
@@ -668,7 +878,7 @@ def MainAppScreen(
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     ),
                     width=144,
-                    on_click=lambda e, name=item["search"]: open_featured_product(name),
+                    on_click=lambda e, name=item["name"]: open_featured_product(name),
                 )
             )
 
@@ -682,9 +892,174 @@ def MainAppScreen(
         # Categorias da tela inicial
 
         def open_home_category(category: str):
-            nonlocal search_query
+            nonlocal search_query, current_tab
+
             search_query = ""
-            switch_tab("store", category)
+            current_tab = "category"
+
+            products = catalog_service.list_products(category=category)
+            category_cards = []
+
+            for product in products:
+                if product.image_url:
+                    product_image = ft.Image(
+                        src=product.image_url,
+                        width=220,
+                        height=130,
+                        fit=(
+                            ft.BoxFit.CONTAIN
+                            if product.name == "Midas"
+                            else ft.BoxFit.COVER
+                        ),
+                    )
+                else:
+                    product_image = ft.Container(
+                        content=ft.Icon(
+                            ft.Icons.IMAGE_NOT_SUPPORTED,
+                            color="#7D8BA5",
+                            size=38,
+                        ),
+                        width=220,
+                        height=130,
+                        bgcolor="#1B2435",
+                        alignment=ft.Alignment(0, 0),
+                        border_radius=8,
+                    )
+
+                formatted_price = f"{product.price_gc:,}".replace(",", ".")
+
+                def handle_category_buy(e, prod=product):
+                    handle_buy_product(prod)
+
+                def handle_category_cart(e, prod=product):
+                    add_to_cart(prod)
+
+                category_cards.append(
+                    ft.Container(
+                        content=ft.Stack(
+                            controls=[
+                                ft.Container(
+                                    content=ft.Column(
+                                        [
+                                            product_image,
+                                            ft.Text(
+                                                product.name,
+                                                font_family="MontserratBold",
+                                                color="#FFFFFF",
+                                                size=15,
+                                                weight=ft.FontWeight.BOLD,
+                                            ),
+                                            ft.Text(
+                                                f"{product.game} • {product.category}",
+                                                color="#9AA8C0",
+                                                size=11,
+                                            ),
+                                            ft.Text(
+                                                product.description or "Descrição não disponível.",
+                                                color="#D1D5DB",
+                                                size=11,
+                                                max_lines=2,
+                                                overflow=ft.TextOverflow.ELLIPSIS,
+                                            ),
+                                            ft.Row(
+                                                [
+                                                    ft.Text(
+                                                        f"{formatted_price} GC",
+                                                        color="#FFD600",
+                                                        size=14,
+                                                        weight=ft.FontWeight.BOLD,
+                                                    ),
+                                                    ft.FilledButton(
+                                                        "Comprar",
+                                                        bgcolor="#FFD600",
+                                                        color="#0B0F19",
+                                                        style=ft.ButtonStyle(
+                                                            padding=pad_sym(horizontal=12, vertical=6),
+                                                        ),
+                                                        on_click=handle_category_buy,
+                                                    ),
+                                                ],
+                                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                            ),
+                                        ],
+                                        spacing=8,
+                                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                    ),
+                                ),
+                                ft.Container(
+                                    content=ft.IconButton(
+                                        icon=ft.Icons.ADD_SHOPPING_CART,
+                                        icon_color="#FFD600",
+                                        icon_size=20,
+                                        bgcolor="#1B2435",
+                                        tooltip="Adicionar ao carrinho",
+                                        on_click=handle_category_cart,
+                                    ),
+                                    top=4,
+                                    right=4,
+                                ),
+                            ],
+                        ),
+                        width=250,
+                        bgcolor="#111827",
+                        padding=14,
+                        border_radius=12,
+                    )
+                )
+
+            category_content = (
+                ft.Row(category_cards, spacing=18, wrap=True)
+                if category_cards
+                else ft.Text(
+                    "Nenhum produto encontrado nesta categoria.",
+                    color="#9AA8C0",
+                    size=13,
+                )
+            )
+
+            def back_to_categories(e=None):
+                nonlocal current_tab
+                current_tab = "home"
+                nav_bar.visible = True
+                update_nav_colors()
+                render_current_view()
+
+            category_view = ft.Container(
+                expand=True,
+                bgcolor="#0B0F19",
+                padding=24,
+                content=ft.Column(
+                    [
+                        ft.TextButton(
+                            "← Voltar",
+                            on_click=back_to_categories,
+                        ),
+                        ft.Text(
+                            category,
+                            font_family="MontserratBold",
+                            color="#FFFFFF",
+                            size=24,
+                            weight=ft.FontWeight.BOLD,
+                        ),
+                        ft.Text(
+                            f"{len(products)} produto(s) disponível(is)",
+                            color="#9AA8C0",
+                            size=12,
+                        ),
+                        category_content,
+                    ],
+                    spacing=18,
+                    scroll=ft.ScrollMode.AUTO,
+                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                ),
+            )
+
+            header_area.content = None
+            nav_bar.visible = False
+            content_area.controls.clear()
+            content_area.controls.append(category_view)
+            page.update()
 
         category_visuals = [
             {"name": "Skins", "background": "#0B1428"},
@@ -740,65 +1115,15 @@ def MainAppScreen(
             expand=True,
         )
 
-        # Resultados da pesquisa
-        pop_cards = []
+        update_home_search_results(search_query)
 
-        if search_query.strip():
-            popular_items = catalog_service.list_products(search_query=search_query)
-
-            for p in popular_items:
-                pop_cards.append(
-                    ft.Container(
-                        content=ft.Column(
-                            [
-                                ft.Text(
-                                    p.name,
-                                    size=13,
-                                    weight=ft.FontWeight.BOLD,
-                                    color="#FFFFFF",
-                                ),
-                                ft.Text(p.game, size=11, color="#9CA3AF"),
-                                ft.Row(
-                                    [
-                                        ft.Text(
-                                            f"{p.price_gc:,} GC",
-                                            size=13,
-                                            weight=ft.FontWeight.BOLD,
-                                            color="#FFD600",
-                                        ),
-                                        ft.FilledButton(
-                                            "Adicionar ao carrinho",
-                                            bgcolor="#FFD600",
-                                            color="#0B0F19",
-                                            height=32,
-                                            on_click=lambda e, prod=p: add_to_cart(prod),
-                                        ),
-                                    ],
-                                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                                ),
-                            ],
-                            spacing=8,
-                        ),
-                        padding=12,
-                        bgcolor="#161922",
-                        border_radius=10,
-                        margin=mar_sym(horizontal=16, vertical=4),
-                    )
-                )
-
-            if not pop_cards:
-                pop_cards.append(
-                    ft.Container(
-                        content=ft.Text(
-                            "Nenhum produto encontrado.",
-                            size=13,
-                            color="#9CA3AF",
-                        ),
-                        padding=16,
-                    )
-                )
-
-        header_area.content = build_home_header(search_field)
+        header_area.content = ft.Column(
+            [
+                build_home_header(search_field),
+                search_results,
+            ],
+            spacing=0,
+        )
 
         return ft.Column(
             [
@@ -882,7 +1207,6 @@ def MainAppScreen(
                 ),
                 popular_showcase,
                 ft.Container(height=12),
-                ft.Column(pop_cards, spacing=4),
                 ft.Container(height=80),
             ],
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -934,6 +1258,7 @@ def MainAppScreen(
                         detail_image,
                         ft.Text(
                             product.name,
+                            font_family="MontserratBold",
                             color="#FFFFFF",
                             size=24,
                             weight=ft.FontWeight.BOLD,
@@ -960,6 +1285,12 @@ def MainAppScreen(
                                     "Adicionar ao carrinho",
                                     bgcolor="#1F2937",
                                     color="#FFFFFF",
+                                    style=ft.ButtonStyle(
+                                        text_style=ft.TextStyle(
+                                            font_family="MontserratBold",
+                                            weight=ft.FontWeight.BOLD,
+                                        ),
+                                    ),
                                     on_click=lambda e, selected=product: add_to_cart(selected),
                                 ),
                                 ft.FilledButton(
@@ -1203,6 +1534,7 @@ def MainAppScreen(
                 [
                     ft.Text(
                         "Categorias",
+                        font_family="MontserratBold",
                         color="#FFFFFF",
                         size=14,
                         weight=ft.FontWeight.BOLD,
@@ -1275,7 +1607,7 @@ def MainAppScreen(
 
         store_title = ft.Text(
             value=store_slides[0]["title"],
-            font_family="PressStart2P",
+            font_family="MontserratBold",
             size=9,
             color="#FFFFFF",
             weight=ft.FontWeight.BOLD,
@@ -1293,7 +1625,7 @@ def MainAppScreen(
             height=46,
             alignment=ft.Alignment(0, 0),
             image=ft.DecorationImage(
-                src="assets/Botão/botao_pixelado.png",
+                src="Botão/botao_pixelado.png",
                 fit=ft.BoxFit.FILL,
             ),
             content=ft.Text(
@@ -1394,13 +1726,13 @@ def MainAppScreen(
                 content=ft.Stack(
                     controls=[
                         store_image,
-                        store_overlay,
                         ft.Container(
                             content=store_dots_row,
                             alignment=ft.Alignment(0, 1),
                             padding=pad_sym(vertical=12),
                             expand=True,
                         ),
+                        store_overlay,
                     ],
                     fit=ft.StackFit.EXPAND,
                     expand=True,
@@ -1450,7 +1782,7 @@ def MainAppScreen(
                             ft.Container(
                                 content=ft.Text(
                                     prod.name,
-                                    font_family="PressStart2P",
+                                    font_family="MontserratBold",
                                     size=16,
                                     color="#FFFFFF",
                                     text_align=ft.TextAlign.CENTER,
@@ -1610,6 +1942,7 @@ def MainAppScreen(
                                         product_image,
                                         ft.Text(
                                             product.name,
+                                            font_family="MontserratBold",
                                             color="#FFFFFF",
                                             size=15,
                                             weight=ft.FontWeight.BOLD,
@@ -1691,6 +2024,7 @@ def MainAppScreen(
             [
                 ft.Text(
                     "Catálogo completo" if selected_category == "Todos" else selected_category,
+                    font_family="MontserratBold",
                     color="#FFFFFF",
                     size=21,
                     weight=ft.FontWeight.BOLD,
@@ -1719,15 +2053,9 @@ def MainAppScreen(
                     ),
                     filter_panel,
                     catalog_section,
-                    *(
-                        [
-                            store_banner,
-                            store_highlight_header,
-                            store_products_grid,
-                        ]
-                        if selected_category == "Todos"
-                        else []
-                    ),
+                    store_banner,
+                    store_highlight_header,
+                    store_products_grid,
                 ],
                 spacing=24,
                 horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -1924,6 +2252,7 @@ def MainAppScreen(
                                 [
                                     ft.Text(
                                         product.name,
+                                        font_family="MontserratBold",
                                         color="#FFFFFF",
                                         weight=ft.FontWeight.BOLD,
                                         size=14,
@@ -2059,6 +2388,7 @@ def MainAppScreen(
                             ),
                             ft.Text(
                                 "Meu Carrinho",
+                                font_family="MontserratBold",
                                 color="#FFFFFF",
                                 size=21,
                                 weight=ft.FontWeight.BOLD,

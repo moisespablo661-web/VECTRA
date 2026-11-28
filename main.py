@@ -3,7 +3,7 @@ import os
 import flet as ft
 import flet_video as ftv
 
-from src.database.database import init_db
+from src.database.database import init_db, reset_demo_state
 from src.services.auth_service import AuthService
 from src.services.catalog_service import CatalogService
 from src.services.wallet_service import WalletService
@@ -17,6 +17,7 @@ from src.screens.main_app_screen import MainAppScreen
 
 def main(page: ft.Page):
     init_db()
+    reset_demo_state()
 
     page.title = "Vectra - Sua Loja de Games"
     page.bgcolor = "#000000"
