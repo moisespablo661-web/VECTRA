@@ -272,6 +272,8 @@ def MainAppScreen(
             text_align=ft.TextAlign.CENTER,
             no_wrap=True,
         ),
+        ink=True,
+        on_click=lambda e: open_catalog_view(),
     )
     feed_overlay = ft.Container(
         expand=True,
@@ -915,7 +917,7 @@ def MainAppScreen(
 
             formatted_price = f"{product.price_gc:,}".replace(",", ".")
 
-            def back_to_search_results(e=None):
+            def back_to_store_view(e=None):
                 nav_bar.visible = True
                 render_current_view()
 
@@ -926,8 +928,8 @@ def MainAppScreen(
                 content=ft.Column(
                     [
                         ft.TextButton(
-                            "? Voltar aos resultados",
-                            on_click=back_to_search_results,
+                            "← Voltar",
+                            on_click=back_to_store_view,
                         ),
                         detail_image,
                         ft.Text(
@@ -948,15 +950,26 @@ def MainAppScreen(
                             weight=ft.FontWeight.BOLD,
                         ),
                         ft.Text(
-                            product.description or "Descri??o n?o dispon?vel.",
+                            product.description or "Descrição não disponível.",
                             color="#FFFFFF",
                             size=14,
                         ),
-                        ft.FilledButton(
-                            "Adicionar ao carrinho",
-                            bgcolor="#FFD600",
-                            color="#0B0F19",
-                            on_click=lambda e, selected=product: add_to_cart(selected),
+                        ft.Row(
+                            [
+                                ft.FilledButton(
+                                    "Adicionar ao carrinho",
+                                    bgcolor="#1F2937",
+                                    color="#FFFFFF",
+                                    on_click=lambda e, selected=product: add_to_cart(selected),
+                                ),
+                                ft.FilledButton(
+                                    "Comprar agora",
+                                    bgcolor="#FFD600",
+                                    color="#0B0F19",
+                                    on_click=lambda e, selected=product: handle_buy_product(selected),
+                                ),
+                            ],
+                            spacing=12,
                         ),
                     ],
                     spacing=16,
@@ -1160,7 +1173,7 @@ def MainAppScreen(
             expand=True,
         )
 
-        category_options = ["Todos", "Skins", "Avatares", "Itens"]
+        category_options = ["Skins", "Avatares", "Itens"]
 
         category_filter_controls = []
 
@@ -1396,55 +1409,47 @@ def MainAppScreen(
             ),
         )
 
-        store_products = [
-            {
-                "image": "Mais populares/Rifle Dourado em Pixel Art.png",
-                "background": "#FFFFFF",
-                "name": "Vandal Prime",
-                "price": "1.775",
-            },
-            {
-                "image": "Mais populares/download (2).png",
-                "background": "#651B24",
-                "name": "MP40 Cobra",
-                "price": "1.500",
-            },
-            {
-                "image": "image.png",
-                "background": "#242424",
-                "name": "Ye",
-                "price": "3.000",
-            },
-            {
-                "image": "Historico de compras/image.png",
-                "background": "#A9D8F5",
-                "name": "Midas",
-                "price": "1.500",
-            },
-        ]
+        # Quatro destaques oficiais obtidos diretamente do CatalogService pelo nome
+        featured_names = ["Vandal Prime", "MP40 Cobra", "Ye", "Midas"]
+        all_store_products = catalog_service.list_products()
+        featured_product_map = {p.name: p for p in all_store_products if p.name in featured_names}
+
+        featured_backgrounds = {
+            "Vandal Prime": "#FFFFFF",
+            "MP40 Cobra": "#651B24",
+            "Ye": "#242424",
+            "Midas": "#A9D8F5",
+        }
 
         store_product_cards = []
 
-        for item in store_products:
+        for name in featured_names:
+            prod = featured_product_map.get(name)
+            if not prod:
+                continue
+
+            bg_color = featured_backgrounds.get(prod.name, "#111827")
+            formatted_feat_price = f"{prod.price_gc:,}".replace(",", ".")
+
             store_product_cards.append(
                 ft.Container(
                     content=ft.Column(
                         [
                             ft.Container(
                                 content=ft.Image(
-                                    src=item["image"],
+                                    src=prod.image_url,
                                     width=270,
                                     height=158,
                                     fit=ft.BoxFit.CONTAIN,
                                 ),
                                 width=270,
                                 height=158,
-                                bgcolor=item["background"],
+                                bgcolor=bg_color,
                                 alignment=ft.Alignment(0, 0),
                             ),
                             ft.Container(
                                 content=ft.Text(
-                                    item["name"],
+                                    prod.name,
                                     font_family="PressStart2P",
                                     size=16,
                                     color="#FFFFFF",
@@ -1463,7 +1468,7 @@ def MainAppScreen(
                                         color="#FFFFFF",
                                     ),
                                     ft.Text(
-                                        item["price"],
+                                        formatted_feat_price,
                                         font_family="PressStart2P",
                                         size=15,
                                         color="#FFFFFF",
@@ -1479,199 +1484,18 @@ def MainAppScreen(
                         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     ),
                     width=270,
-                )
-            )
-
-
-        def open_featured_products_dialog(e=None):
-            loaded_products = []
-
-            product_ids = {
-                "Vandal Prime": 1,
-                "MP40 Cobra": 2,
-                "Ye": 15,
-                "Midas": 7,
-                "Drag?o Azul": 13,
-            }
-
-            descriptions = {
-                "Vandal Prime": "A skin lendária com finalizador especial e efeitos de recarga de plasma.",
-                "MP40 Cobra": "Arma evolutiva lendária com visual flamejante e alta taxa de disparo.",
-                "Ye": "Personagem personalizado inspirado na estética Donda. Conteúdo fictício exclusivo do GameCraft, não oficial do Fortnite.",
-                "Midas": "Traje clássico do líder com toque de ouro puro e estilo espião.",
-                "Drag?o Azul": "Skin de visual azul para Free Fire.",
-            }
-
-            modal_products = store_products + [
-                {
-                    "name": "Drag?o Azul",
-                    "image": "download (4).png",
-                    "background": "#242424",
-                    "price": "600",
-                }
-            ]
-
-            def close_dialog(dialog):
-                page.pop_dialog()
-                page.update()
-
-            def show_product_details(item, product):
-                details_dialog = ft.AlertDialog(
-                    modal=True,
-                    bgcolor="#11131B",
-                    title=ft.Text(
-                        item["name"],
-                        color="#FFFFFF",
-                        font_family="MontserratBold",
-                    ),
-                    content=ft.Container(
-                        width=420,
-                        content=ft.Column(
-                            [
-                                ft.Image(
-                                    src=item["image"],
-                                    width=270,
-                                    height=158,
-                                    fit=ft.BoxFit.CONTAIN,
-                                ),
-                                ft.Text(
-                                    product.game,
-                                    color="#AAAAAA",
-                                    size=12,
-                                ),
-                                ft.Text(
-                                    descriptions[item["name"]],
-                                    color="#FFFFFF",
-                                    size=14,
-                                ),
-                                ft.Text(
-                                    f'{item["price"]} GC',
-                                    color="#FFFFFF",
-                                    size=18,
-                                    weight=ft.FontWeight.BOLD,
-                                ),
-                            ],
-                            tight=True,
-                            spacing=12,
-                        ),
-                    ),
-                    actions=[
-                        ft.TextButton(
-                            "Fechar",
-                            on_click=lambda e: close_dialog(details_dialog),
-                        ),
-                        ft.FilledButton(
-                            "Adicionar ao carrinho",
-                            bgcolor="#FFD600",
-                            color="#0B0F19",
-                            on_click=lambda e, selected_product=product: (
-                                close_dialog(details_dialog),
-                                add_to_cart(selected_product),
-                            ),
-                        ),
-                    ],
-                )
-                page.show_dialog(details_dialog)
-
-            cards = []
-
-            for item in modal_products:
-                product_id = product_ids[item["name"]]
-                product = catalog_service.get_product_by_id(product_id)
-
-                if not product:
-                    continue
-
-                loaded_products.append(product)
-
-                card = ft.Container(
-                    width=270,
-                    bgcolor=item["background"],
-                    border_radius=12,
-                    padding=12,
                     ink=True,
-                    on_click=lambda e, selected_item=item, selected_product=product: (
-                        show_product_details(selected_item, selected_product)
-                    ),
-                    content=ft.Column(
-                        [
-                            ft.Image(
-                                src=item["image"],
-                                width=246,
-                                height=158,
-                                fit=ft.BoxFit.CONTAIN,
-                            ),
-                            ft.Text(
-                                item["name"],
-                                color="#FFFFFF",
-                                size=16,
-                                weight=ft.FontWeight.BOLD,
-                            ),
-                            ft.Text(
-                                f'{item["price"]} GC',
-                                color="#FFFFFF",
-                                size=14,
-                            ),
-                        ],
-                        spacing=8,
-                        tight=True,
-                    ),
+                    on_click=lambda e, selected_prod=prod: open_search_product_details(selected_prod),
                 )
-                cards.append(card)
-
-            def back_to_store(e=None):
-                nav_bar.visible = True
-                render_current_view()
-
-            gallery_view = ft.Container(
-                expand=True,
-                bgcolor="#000000",
-                padding=20,
-                content=ft.Column(
-                    [
-                        ft.Container(
-                            content=ft.Row(
-                                [
-                                    ft.Icon(
-                                        ft.Icons.ARROW_BACK,
-                                        size=22,
-                                        color="#FFFFFF",
-                                    ),
-                                    ft.Text(
-                                        "Destaque",
-                                        font_family="MontserratBold",
-                                        size=20,
-                                        color="#FFFFFF",
-                                    ),
-                                ],
-                                spacing=4,
-                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                            ),
-                            on_click=back_to_store,
-                            ink=True,
-                            tooltip="Voltar",
-                        ),
-                        ft.Container(
-                            expand=True,
-                            content=ft.Row(
-                                cards,
-                                spacing=24,
-                                alignment=ft.MainAxisAlignment.START,
-                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                                scroll=ft.ScrollMode.AUTO,
-                            ),
-                        ),
-                    ],
-                    expand=True,
-                    spacing=20,
-                ),
             )
 
-            nav_bar.visible = False
-            header_area.content = None
-            content_area.controls.clear()
-            content_area.controls.append(gallery_view)
-            page.update()
+        def handle_see_all_highlights(e=None):
+            nonlocal store_filters_visible, selected_category
+            selected_category = "Todos"
+            store_filters_visible = True
+            filter_panel.visible = True
+            catalog_section.visible = True
+            render_current_view()
 
         store_highlight_header = ft.Row(
             [
@@ -1699,7 +1523,7 @@ def MainAppScreen(
                         spacing=4,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     ),
-                    on_click=open_featured_products_dialog,
+                    on_click=handle_see_all_highlights,
                     style=ft.ButtonStyle(
                         padding=6,
                         shape=ft.RoundedRectangleBorder(radius=8),
@@ -1714,12 +1538,12 @@ def MainAppScreen(
         store_products_grid = ft.Column(
             [
                 ft.Row(
-                    [store_product_cards[0], store_product_cards[1]],
+                    store_product_cards[0:2],
                     alignment=ft.MainAxisAlignment.CENTER,
                     spacing=32,
                 ),
                 ft.Row(
-                    [store_product_cards[2], store_product_cards[3]],
+                    store_product_cards[2:4],
                     alignment=ft.MainAxisAlignment.CENTER,
                     spacing=32,
                 ),
@@ -1728,7 +1552,7 @@ def MainAppScreen(
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         )
 
-        # Cat?logo completo: produtos carregados diretamente do banco.
+        # Catálogo completo: produtos carregados diretamente do banco.
         catalog_category = (
             None if selected_category == "Todos"
             else selected_category
@@ -1768,35 +1592,80 @@ def MainAppScreen(
 
             formatted_price = f"{product.price_gc:,}".replace(",", ".")
 
+            def handle_buy_click(e, prod=product):
+                if hasattr(e, "control") and hasattr(e.control, "page"):
+                    pass
+                handle_buy_product(prod)
+
+            def handle_cart_click(e, prod=product):
+                add_to_cart(prod)
+
             catalog_cards.append(
                 ft.Container(
-                    content=ft.Column(
-                        [
-                            product_image,
-                            ft.Text(
-                                product.name,
-                                color="#FFFFFF",
-                                size=15,
-                                weight=ft.FontWeight.BOLD,
+                    content=ft.Stack(
+                        controls=[
+                            ft.Container(
+                                content=ft.Column(
+                                    [
+                                        product_image,
+                                        ft.Text(
+                                            product.name,
+                                            color="#FFFFFF",
+                                            size=15,
+                                            weight=ft.FontWeight.BOLD,
+                                        ),
+                                        ft.Text(
+                                            f"{product.game} • {product.category}",
+                                            color="#9AA8C0",
+                                            size=11,
+                                        ),
+                                        ft.Text(
+                                            product.description or "Descrição não disponível.",
+                                            color="#D1D5DB",
+                                            size=11,
+                                            max_lines=2,
+                                            overflow=ft.TextOverflow.ELLIPSIS,
+                                        ),
+                                        ft.Row(
+                                            [
+                                                ft.Text(
+                                                    f"{formatted_price} GC",
+                                                    color="#FFD600",
+                                                    size=14,
+                                                    weight=ft.FontWeight.BOLD,
+                                                ),
+                                                ft.FilledButton(
+                                                    "Comprar",
+                                                    bgcolor="#FFD600",
+                                                    color="#0B0F19",
+                                                    style=ft.ButtonStyle(
+                                                        padding=pad_sym(horizontal=12, vertical=6),
+                                                    ),
+                                                    on_click=handle_buy_click,
+                                                ),
+                                            ],
+                                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                        ),
+                                    ],
+                                    spacing=8,
+                                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                                ),
+                                on_click=lambda e, prod=product: open_search_product_details(prod),
                             ),
-                            ft.Text(
-                                f"{product.game} • {product.category}",
-                                color="#9AA8C0",
-                                size=11,
-                            ),
-                            ft.Text(
-                                f"{formatted_price} GC",
-                                color="#FFFFFF",
-                                size=14,
-                                weight=ft.FontWeight.BOLD,
-                            ),
-                            ft.FilledButton(
-                                "Adicionar ao carrinho",
-                                on_click=lambda e, prod=product: add_to_cart(prod),
+                            ft.Container(
+                                content=ft.IconButton(
+                                    icon=ft.Icons.ADD_SHOPPING_CART,
+                                    icon_color="#FFD600",
+                                    icon_size=20,
+                                    bgcolor="#1B2435",
+                                    tooltip="Adicionar ao carrinho",
+                                    on_click=handle_cart_click,
+                                ),
+                                top=4,
+                                right=4,
                             ),
                         ],
-                        spacing=9,
-                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                     ),
                     width=250,
                     bgcolor="#111827",
@@ -2223,7 +2092,7 @@ def MainAppScreen(
         render_current_view()
 
     def build_wallet_view() -> ft.Control:
-        # Dados reais do usu?rio e da carteira.
+        # Dados reais do usuário e da carteira.
         avatar_src = "Foto de perfil/download (3).png"
 
         try:
@@ -2249,6 +2118,8 @@ def MainAppScreen(
                 return "Mais populares/download (2).png"
             if "midas" in name:
                 return "Historico de compras/image.png"
+            if "drag" in name:
+                return "download (4).png"
 
             return None
 
@@ -2313,7 +2184,7 @@ def MainAppScreen(
                 content=ft.Column(
                     [
                         ft.Text(
-                            "Informe quantos GC deseja adicionar ? carteira.",
+                            "Informe quantos GC deseja adicionar à carteira.",
                             color="#D1D5DB",
                             size=13,
                         ),
@@ -2342,13 +2213,13 @@ def MainAppScreen(
                 dialog.open = True
                 page.update()
 
-        # Cabe?alho da Carteira: sauda??o, notifica??es e identifica??o.
+        # Cabeçalho da Carteira: saudação, notificações e identificação.
         profile_content = ft.Column(
             [
                 ft.Row(
                     [
                         ft.Text(
-                            "OlÃ¡, Saint Pablo",
+                            "Olá, Saint Pablo",
                             font_family="MontserratBold",
                             size=16,
                             color="#FFFFFF",
@@ -2409,7 +2280,7 @@ def MainAppScreen(
             border_radius=ft.BorderRadius.only(top_left=12, top_right=12),
         )
 
-        # Cart?o de saldo com op??o de ocultar o valor.
+        # Cartão de saldo com opção de ocultar o valor.
         balance_visible = [True]
 
         balance_value = ft.Text(
@@ -2460,7 +2331,7 @@ def MainAppScreen(
             content=ft.Column(
                 [
                     ft.Text(
-                        "Saldo disponÃ­vel",
+                        "Saldo disponível",
                         font_family="MontserratBold",
                         size=14,
                         color="#FFFFFF",
@@ -2500,7 +2371,7 @@ def MainAppScreen(
             height=180,
         )
 
-        # Hist?rico de compras reais do usu?rio.
+        # Histórico de compras reais do usuário.
         purchase_rows = []
 
         for purchase in purchases:
@@ -2611,7 +2482,7 @@ def MainAppScreen(
         history_section = ft.Column(
             [
                 ft.Text(
-                    "HistÃ³rico de compras",
+                    "Histórico de compras",
                     font_family="MontserratBold",
                     size=18,
                     weight=ft.FontWeight.BOLD,
@@ -2646,16 +2517,25 @@ def MainAppScreen(
             padding=pad_sym(horizontal=16, vertical=20),
         )
 
+    def open_catalog_view():
+        nonlocal current_tab, store_filters_visible, selected_category
+        current_tab = "store"
+        selected_category = "Todos"
+        store_filters_visible = True
+        update_nav_colors()
+        render_current_view()
+
     def filter_category(cat: str):
         nonlocal selected_category
         selected_category = cat if cat else "Todos"
         render_current_view()
 
     def switch_tab(tab_name: str, cat: Optional[str] = None):
-        nonlocal current_tab, selected_category
+        nonlocal current_tab, selected_category, store_filters_visible
         current_tab = tab_name
         if cat:
             selected_category = cat
+            store_filters_visible = True
         update_nav_colors()
         render_current_view()
 
